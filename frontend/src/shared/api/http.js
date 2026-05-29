@@ -3,6 +3,7 @@ import { API_BASE_URL, API_TIMEOUT_MS } from '@/config/env'
 import { API_ERROR_KIND, normalizeApiError } from '@/shared/api/errors'
 import { clearSession, setSession, useSession } from '@/shared/auth/session'
 import { useSnackbar } from '@/composables/useSnackbar'
+import { warmBackend } from '@/shared/api/backendWarmup'
 import router from '@/router'
 
 export const http = axios.create({
@@ -21,8 +22,7 @@ const AUTH_ENDPOINTS = Object.freeze([
   '/users/token/refresh/',
 ])
 
-const TRANSIENT_RETRY_DELAY_MS = 1500
-const TRANSIENT_RETRY_LIMIT = 2
+const TRANSIENT_RETRY_DELAYS_MS = Object.freeze([1500, 3000, 6000])
 
 let refreshPromise = null
 
@@ -42,9 +42,9 @@ function delay(ms) {
   })
 }
 
-function isIdempotentRequest(config) {
+function isRetryableTransientRequest(config) {
   const method = String(config?.method || 'get').toLowerCase()
-  return ['get', 'head', 'options'].includes(method)
+  return ['get', 'head', 'options', 'delete'].includes(method)
 }
 
 function isTransientNetworkError(error) {
@@ -61,15 +61,16 @@ async function retryTransientRequest(error) {
 
   if (
     !originalRequest ||
-    retryCount >= TRANSIENT_RETRY_LIMIT ||
-    !isIdempotentRequest(originalRequest) ||
+    retryCount >= TRANSIENT_RETRY_DELAYS_MS.length ||
+    !isRetryableTransientRequest(originalRequest) ||
     !isTransientNetworkError(error)
   ) {
     return null
   }
 
   originalRequest.__transientRetryCount = retryCount + 1
-  await delay(TRANSIENT_RETRY_DELAY_MS)
+  await warmBackend()
+  await delay(TRANSIENT_RETRY_DELAYS_MS[retryCount])
   return http(originalRequest)
 }
 

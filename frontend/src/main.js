@@ -6,6 +6,7 @@ import { createApp } from 'vue'
 import App from './App.vue'
 import { vuetify } from './plugins/vuetify'
 import router from './router'
+import { startBackendKeepalive } from '@/shared/api/backendWarmup'
 
 const STALE_ASSET_RELOAD_KEY = 'mediahub:stale-asset-reload-at'
 
@@ -54,6 +55,8 @@ router.onError((error) => {
     reloadAfterStaleAssetError()
   }
 })
+
+startBackendKeepalive()
 
 createApp(App)
   .use(vuetify)
