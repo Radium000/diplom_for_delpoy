@@ -21,6 +21,8 @@ const AUTH_ENDPOINTS = Object.freeze([
   '/users/token/refresh/',
 ])
 
+const TRANSIENT_RETRY_DELAY_MS = 1200
+
 let refreshPromise = null
 
 const SESSION_EXPIRED_MESSAGE = 'Сессия истекла. Войдите снова.'
@@ -31,6 +33,41 @@ function isAuthEndpoint(url) {
   }
 
   return AUTH_ENDPOINTS.some((path) => url.includes(path))
+}
+
+function delay(ms) {
+  return new Promise((resolve) => {
+    window.setTimeout(resolve, ms)
+  })
+}
+
+function isIdempotentRequest(config) {
+  const method = String(config?.method || 'get').toLowerCase()
+  return ['get', 'head', 'options'].includes(method)
+}
+
+function isTransientNetworkError(error) {
+  if (!axios.isAxiosError(error) || error.response) {
+    return false
+  }
+
+  return ['ERR_NETWORK', 'ECONNABORTED', 'ETIMEDOUT'].includes(error.code) || Boolean(error.request)
+}
+
+async function retryTransientRequest(error) {
+  const originalRequest = error.config
+  if (
+    !originalRequest ||
+    originalRequest.__isTransientRetryRequest ||
+    !isIdempotentRequest(originalRequest) ||
+    !isTransientNetworkError(error)
+  ) {
+    return null
+  }
+
+  originalRequest.__isTransientRetryRequest = true
+  await delay(TRANSIENT_RETRY_DELAY_MS)
+  return http(originalRequest)
 }
 
 async function refreshAccessToken() {
@@ -118,6 +155,12 @@ http.interceptors.response.use(
     const { state } = useSession()
     const status = error.response?.status
     const originalRequest = error.config
+
+    const transientRetryResponse = await retryTransientRequest(error)
+    if (transientRetryResponse) {
+      return transientRetryResponse
+    }
+
     const canRetryWithRefresh =
       status === 401 &&
       originalRequest &&
