@@ -14,6 +14,7 @@ import {
 } from '@/features/comments/api/commentsApi'
 import CommentComposer from '@/features/comments/components/CommentComposer.vue'
 import CommentTree from '@/features/comments/components/CommentTree.vue'
+import { ROLES } from '@/shared/auth/roles'
 import { useSession } from '@/shared/auth/session'
 
 const props = defineProps({
@@ -27,7 +28,7 @@ const props = defineProps({
   },
 })
 
-const { isAuthenticated } = useSession()
+const { isAuthenticated, currentRole } = useSession()
 const { showError, showSuccess } = useSnackbar()
 const router = useRouter()
 
@@ -52,6 +53,7 @@ let highlightTimerId = null
 const isEmpty = computed(() => comments.value.length === 0)
 const isDeleteLoading = computed(() => deletingPending.value)
 const totalComments = computed(() => countComments(comments.value))
+const canModerateComments = computed(() => currentRole.value === ROLES.ADMIN)
 
 function normalizeLikesCount(value) {
   const parsed = Number(value)
@@ -430,6 +432,7 @@ onBeforeUnmount(() => {
 
       <CommentTree
         v-else
+        :can-moderate="canModerateComments"
         :liking-ids="likingIds"
         :can-reply="isAuthenticated"
         :active-reply-id="replyToId"

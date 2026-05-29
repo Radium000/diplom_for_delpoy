@@ -3,6 +3,8 @@ import AppShell from '@/layouts/AppShell.vue'
 import { appRoutes, notFoundRoute } from '@/router/routes'
 import { useSession } from '@/shared/auth/session'
 
+const APP_TITLE = 'MediaHub'
+
 if (typeof window !== 'undefined' && 'scrollRestoration' in window.history) {
   window.history.scrollRestoration = 'manual'
 }
@@ -41,6 +43,11 @@ router.beforeEach((to) => {
   }
 
   return true
+})
+
+router.afterEach((to) => {
+  const routeTitle = typeof to.meta.title === 'string' ? to.meta.title.trim() : ''
+  document.title = routeTitle ? `${routeTitle} | ${APP_TITLE}` : APP_TITLE
 })
 
 export default router

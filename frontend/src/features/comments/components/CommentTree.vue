@@ -16,6 +16,10 @@ const props = defineProps({
     type: Boolean,
     default: false,
   },
+  canModerate: {
+    type: Boolean,
+    default: false,
+  },
   currentUserId: {
     type: Number,
     default: null,
@@ -83,11 +87,11 @@ function isLikeLoading(comment) {
 }
 
 function canDelete(comment) {
-  if (!props.currentUserId) {
+  if (!props.currentUserId && !props.canModerate) {
     return false
   }
 
-  return comment?.user?.id === props.currentUserId
+  return props.canModerate || comment?.user?.id === props.currentUserId
 }
 
 function hasChildren(comment) {
@@ -196,19 +200,20 @@ function noopAction() {}
 
         <div v-if="hasChildren(comment)" class="comment__replies">
           <CommentTree
+            :can-moderate="canModerate"
             :can-reply="canReply"
-             :comments="comment.children"
-             :current-user-id="currentUserId"
-             :deleting-ids="deletingIds"
-             :liking-ids="likingIds"
-             :level="level + 1"
-             :active-reply-id="activeReplyId"
-             :reply-error-text="replyErrorText"
-             :submitting-reply="submittingReply"
-             @delete="emit('delete', $event)"
-             @like="emit('like', $event)"
-             @open-user="emit('openUser', $event)"
-             @reply="emit('reply', $event)"
+            :comments="comment.children"
+            :current-user-id="currentUserId"
+            :deleting-ids="deletingIds"
+            :liking-ids="likingIds"
+            :level="level + 1"
+            :active-reply-id="activeReplyId"
+            :reply-error-text="replyErrorText"
+            :submitting-reply="submittingReply"
+            @delete="emit('delete', $event)"
+            @like="emit('like', $event)"
+            @open-user="emit('openUser', $event)"
+            @reply="emit('reply', $event)"
             @cancel-reply="emit('cancelReply')"
             @submit-reply="emit('submitReply', $event)"
           />

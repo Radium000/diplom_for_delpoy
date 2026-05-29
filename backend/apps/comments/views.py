@@ -18,9 +18,15 @@ from backend.pagination import DefaultPageNumberPagination
 
 class IsCommentAuthorOrAdmin(BasePermission):
     def has_object_permission(self, request, view, obj):
-        return request.user.is_authenticated and (
-            obj.user_id == request.user.id or request.user.role == User.ROLE_ADMIN
+        if not request.user.is_authenticated:
+            return False
+
+        is_admin = (
+            request.user.role == User.ROLE_ADMIN
+            or request.user.is_staff
+            or request.user.is_superuser
         )
+        return obj.user_id == request.user.id or is_admin
 
 
 class CommentCreateView(generics.CreateAPIView):

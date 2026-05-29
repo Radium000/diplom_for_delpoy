@@ -1,5 +1,4 @@
 from django.contrib.auth import get_user_model
-from django.conf import settings
 from django.shortcuts import get_object_or_404
 from drf_spectacular.utils import (
     OpenApiParameter,
@@ -317,12 +316,6 @@ class MePremiumActivateView(generics.GenericAPIView):
     permission_classes = (permissions.IsAuthenticated,)
 
     def post(self, request):
-        if not settings.DEBUG and not request.user.is_staff:
-            raise PermissionDenied(
-                "Premium debug endpoint is disabled.",
-                code="FORBIDDEN",
-            )
-
         user = request.user
         if not user.is_premium:
             user.is_premium = True
@@ -337,12 +330,6 @@ class MePremiumDeactivateView(generics.GenericAPIView):
     permission_classes = (permissions.IsAuthenticated,)
 
     def post(self, request):
-        if not settings.DEBUG and not request.user.is_staff:
-            raise PermissionDenied(
-                "Premium debug endpoint is disabled.",
-                code="FORBIDDEN",
-            )
-
         user = request.user
         if user.is_premium:
             user.is_premium = False
