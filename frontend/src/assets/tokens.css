@@ -1,0 +1,32 @@
+:root {
+  --app-font-family: 'Manrope', 'Segoe UI', Tahoma, sans-serif;
+
+  --app-radius-sm: 10px;
+  --app-radius-md: 14px;
+  --app-radius-lg: 20px;
+
+  --app-space-1: 4px;
+  --app-space-2: 8px;
+  --app-space-3: 12px;
+  --app-space-4: 16px;
+  --app-space-5: 24px;
+  --app-space-6: 32px;
+  --app-space-7: 48px;
+
+  --app-shadow-1: 0 8px 20px rgba(12, 28, 60, 0.08);
+  --app-shadow-2: 0 16px 40px rgba(12, 28, 60, 0.12);
+
+  --app-gradient-soft: linear-gradient(135deg, #f7fbff 0%, #edf4ff 40%, #eefaf4 100%);
+  --app-cover-placeholder-base: rgba(241, 246, 255, 0.9);
+  --app-cover-placeholder-accent-1: rgba(79, 130, 246, 0.22);
+  --app-cover-placeholder-accent-2: rgba(44, 168, 124, 0.18);
+}
+
+[data-theme='dark'] {
+  --app-shadow-1: 0 10px 24px rgba(0, 0, 0, 0.36);
+  --app-shadow-2: 0 18px 44px rgba(0, 0, 0, 0.5);
+  --app-gradient-soft: linear-gradient(140deg, #111315 0%, #171a1e 45%, #1d201f 100%);
+  --app-cover-placeholder-accent-1: rgba(180, 90, 78, 0.2);
+  --app-cover-placeholder-accent-2: rgba(107, 143, 113, 0.18);
+  --app-cover-placeholder-base: rgba(32, 36, 41, 0.92);
+}

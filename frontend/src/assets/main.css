@@ -1,0 +1,10 @@
+@import './tokens.css';
+@import './base.css';
+
+#app {
+  min-height: 100vh;
+}
+
+.app-surface-gradient {
+  background-image: var(--app-gradient-soft);
+}

@@ -1,0 +1,177 @@
+<script setup>
+import { computed } from 'vue'
+import { ROLES } from '@/shared/auth/roles'
+
+const props = defineProps({
+  profile: {
+    type: Object,
+    required: true,
+  },
+})
+
+const roleLabel = computed(() => {
+  const map = {
+    [ROLES.USER]: 'Пользователь',
+    [ROLES.EDITOR]: 'Редактор',
+    [ROLES.ADMIN]: 'Администратор',
+  }
+
+  return map[props.profile.role] || props.profile.role || 'Не указана'
+})
+
+const privacyLabel = computed(() =>
+  props.profile.is_profile_private ? 'Профиль закрыт' : 'Профиль открыт',
+)
+
+const createdAtLabel = computed(() => {
+  if (!props.profile.created_at) {
+    return 'Дата регистрации не указана'
+  }
+
+  const parsed = new Date(props.profile.created_at)
+  if (Number.isNaN(parsed.getTime())) {
+    return 'Дата регистрации не указана'
+  }
+
+  return parsed.toLocaleDateString('ru-RU')
+})
+
+const avatarText = computed(() => {
+  const username = props.profile.username || ''
+  return username.trim().slice(0, 1).toUpperCase() || 'П'
+})
+
+const friendsCount = computed(() => Number(props.profile.friends_count) || 0)
+const libraryItemsCount = computed(() => Number(props.profile.library_items_count) || 0)
+const ratingsCount = computed(() => Number(props.profile.ratings_count) || 0)
+const isPremium = computed(() => Boolean(props.profile.is_premium))
+</script>
+
+<template>
+  <v-card border rounded="xl" :class="['profile-summary-card', { 'profile-summary-card--premium': isPremium }]">
+    <v-card-text class="profile-summary-card__body">
+      <div class="profile-summary-card__hero">
+        <v-avatar color="primary" size="84" class="profile-summary-card__avatar">
+        <v-img v-if="profile.avatar" :src="profile.avatar" alt="Аватар пользователя" cover />
+          <span v-else class="text-h6 font-weight-bold">{{ avatarText }}</span>
+        </v-avatar>
+
+        <div class="profile-summary-card__identity">
+          <p class="text-h5 font-weight-bold">{{ profile.username || 'Пользователь' }}</p>
+          <p class="text-body-2 profile-summary-card__muted">ID: {{ profile.id }}</p>
+          <p class="text-body-2 profile-summary-card__muted">На сайте с {{ createdAtLabel }}</p>
+        </div>
+
+        <div class="profile-summary-card__chips">
+          <v-chip color="primary" variant="flat">{{ roleLabel }}</v-chip>
+          <v-chip v-if="isPremium" color="warning" prepend-icon="mdi-crown" variant="flat">Premium</v-chip>
+          <v-chip :color="profile.is_profile_private ? 'warning' : 'success'" variant="tonal">
+            {{ privacyLabel }}
+          </v-chip>
+        </div>
+      </div>
+
+      <v-divider class="my-4" />
+
+      <div class="profile-summary-card__about">
+        <p class="text-subtitle-2 mb-1">О себе</p>
+        <p class="text-body-2 profile-summary-card__about-text">
+          {{ profile.about || 'Добавьте пару слов о себе в настройках профиля.' }}
+        </p>
+      </div>
+
+      <v-divider class="my-4" />
+
+      <div class="profile-summary-card__stats">
+        <v-sheet border rounded="lg" class="profile-summary-card__stat-item">
+          <p class="text-caption text-medium-emphasis">Друзья</p>
+          <p class="text-h6 font-weight-bold">{{ friendsCount }}</p>
+        </v-sheet>
+
+        <v-sheet border rounded="lg" class="profile-summary-card__stat-item">
+          <p class="text-caption text-medium-emphasis">В медиатеке</p>
+          <p class="text-h6 font-weight-bold">{{ libraryItemsCount }}</p>
+        </v-sheet>
+
+        <v-sheet border rounded="lg" class="profile-summary-card__stat-item">
+          <p class="text-caption text-medium-emphasis">Оценок</p>
+          <p class="text-h6 font-weight-bold">{{ ratingsCount }}</p>
+        </v-sheet>
+      </div>
+    </v-card-text>
+  </v-card>
+</template>
+
+<style scoped>
+.profile-summary-card {
+  background: rgb(var(--v-theme-surface));
+}
+
+.profile-summary-card--premium {
+  background:
+    radial-gradient(circle at right top, rgba(var(--v-theme-primary), 0.12), transparent 46%),
+    radial-gradient(circle at left bottom, rgba(var(--v-theme-secondary), 0.08), transparent 40%),
+    rgb(var(--v-theme-surface));
+}
+
+.profile-summary-card__body {
+  padding: var(--app-space-4);
+}
+
+.profile-summary-card__hero {
+  display: flex;
+  align-items: center;
+  gap: var(--app-space-4);
+  flex-wrap: wrap;
+}
+
+.profile-summary-card__avatar {
+  border: 2px solid rgba(var(--v-theme-primary), 0.32);
+}
+
+.profile-summary-card__identity {
+  display: grid;
+  gap: 2px;
+}
+
+.profile-summary-card__chips {
+  margin-left: auto;
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--app-space-2);
+}
+
+.profile-summary-card__about {
+  display: grid;
+  gap: 2px;
+}
+
+.profile-summary-card__about-text {
+  max-width: 78ch;
+}
+
+.profile-summary-card__stats {
+  display: grid;
+  gap: var(--app-space-2);
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+.profile-summary-card__stat-item {
+  padding: 10px 12px;
+}
+
+.profile-summary-card__muted {
+  opacity: 0.75;
+}
+
+@media (max-width: 900px) {
+  .profile-summary-card__chips {
+    margin-left: 0;
+    width: 100%;
+  }
+
+  .profile-summary-card__stats {
+    grid-template-columns: 1fr;
+  }
+}
+</style>

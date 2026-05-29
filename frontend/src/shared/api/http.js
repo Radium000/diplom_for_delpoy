@@ -1,0 +1,177 @@
+import axios from 'axios'
+import { API_BASE_URL, API_TIMEOUT_MS } from '@/config/env'
+import { API_ERROR_KIND, normalizeApiError } from '@/shared/api/errors'
+import { clearSession, setSession, useSession } from '@/shared/auth/session'
+import { useSnackbar } from '@/composables/useSnackbar'
+import router from '@/router'
+
+export const http = axios.create({
+  baseURL: API_BASE_URL,
+  timeout: API_TIMEOUT_MS,
+})
+
+const refreshClient = axios.create({
+  baseURL: API_BASE_URL,
+  timeout: API_TIMEOUT_MS,
+})
+
+const AUTH_ENDPOINTS = Object.freeze([
+  '/users/login/',
+  '/users/register/',
+  '/users/token/refresh/',
+])
+
+let refreshPromise = null
+
+const SESSION_EXPIRED_MESSAGE = 'Сессия истекла. Войдите снова.'
+
+function isAuthEndpoint(url) {
+  if (!url) {
+    return false
+  }
+
+  return AUTH_ENDPOINTS.some((path) => url.includes(path))
+}
+
+async function refreshAccessToken() {
+  const { state } = useSession()
+  const refreshToken = state.refreshToken
+
+  if (!refreshToken) {
+    throw new Error('Missing refresh token')
+  }
+
+  const response = await refreshClient.post('/users/token/refresh/', {
+    refresh: refreshToken,
+  })
+
+  const nextAccessToken = response.data?.access
+
+  if (!nextAccessToken) {
+    throw new Error('Refresh response does not contain access token')
+  }
+
+  setSession({
+    accessToken: nextAccessToken,
+    refreshToken,
+    role: state.role,
+  })
+
+  return nextAccessToken
+}
+
+function requestAccessTokenRefresh() {
+  if (!refreshPromise) {
+    refreshPromise = refreshAccessToken().finally(() => {
+      refreshPromise = null
+    })
+  }
+
+  return refreshPromise
+}
+
+function isCurrentRouteAuthRequired() {
+  return Boolean(router.currentRoute.value.meta?.requiresAuth)
+}
+
+function isCurrentRouteLogin() {
+  return router.currentRoute.value.path === '/auth/login'
+}
+
+async function redirectToLoginIfCurrentRouteRequiresAuth() {
+  if (!isCurrentRouteAuthRequired() || isCurrentRouteLogin()) {
+    return false
+  }
+
+  await router.replace({
+    path: '/auth/login',
+    query: {
+      redirect: router.currentRoute.value.fullPath,
+    },
+  })
+
+  return true
+}
+
+http.interceptors.request.use((config) => {
+  const { state } = useSession()
+
+  if (state.accessToken) {
+    config.headers = config.headers || {}
+    config.headers.Authorization = `Bearer ${state.accessToken}`
+  }
+
+  return config
+})
+
+http.interceptors.response.use(
+  (response) => response,
+  async (error) => {
+    const { showError } = useSnackbar()
+
+    if (!axios.isAxiosError(error)) {
+      const normalizedUnknown = normalizeApiError(error)
+      showError(normalizedUnknown.message)
+      return Promise.reject(normalizedUnknown)
+    }
+
+    const { state } = useSession()
+    const status = error.response?.status
+    const originalRequest = error.config
+    const canRetryWithRefresh =
+      status === 401 &&
+      originalRequest &&
+      !originalRequest.__isRetryRequest &&
+      !isAuthEndpoint(originalRequest.url) &&
+      Boolean(state.refreshToken)
+
+    if (canRetryWithRefresh) {
+      try {
+        const nextAccessToken = await requestAccessTokenRefresh()
+        originalRequest.__isRetryRequest = true
+        originalRequest.headers = originalRequest.headers || {}
+        originalRequest.headers.Authorization = `Bearer ${nextAccessToken}`
+
+        return http(originalRequest)
+      } catch (refreshError) {
+        clearSession()
+        const wasRedirected = await redirectToLoginIfCurrentRouteRequiresAuth()
+        const normalizedRefreshError = normalizeApiError(refreshError)
+        if (wasRedirected) {
+          showError(SESSION_EXPIRED_MESSAGE)
+        }
+        return Promise.reject(normalizedRefreshError)
+      }
+    }
+
+    if (status === 401 && !isAuthEndpoint(originalRequest?.url)) {
+      clearSession()
+      const wasRedirected = await redirectToLoginIfCurrentRouteRequiresAuth()
+      const normalized = normalizeApiError(error)
+      if (wasRedirected) {
+        showError(SESSION_EXPIRED_MESSAGE)
+      }
+      return Promise.reject(normalized)
+    }
+
+    const normalized = normalizeApiError(error)
+    const isPremiumRequiredGate =
+      Number(normalized.status) === 403 && String(normalized.details?.code || '') === 'PREMIUM_REQUIRED'
+    const isAuthEndpointError = isAuthEndpoint(originalRequest?.url)
+
+    if (
+      [
+        API_ERROR_KIND.AUTH,
+        API_ERROR_KIND.FORBIDDEN,
+        API_ERROR_KIND.SERVER,
+        API_ERROR_KIND.NETWORK,
+      ].includes(normalized.kind)
+      && !isPremiumRequiredGate
+      && !isAuthEndpointError
+    ) {
+      showError(normalized.message)
+    }
+
+    return Promise.reject(normalized)
+  },
+)
