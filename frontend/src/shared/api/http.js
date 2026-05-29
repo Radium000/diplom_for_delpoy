@@ -21,7 +21,8 @@ const AUTH_ENDPOINTS = Object.freeze([
   '/users/token/refresh/',
 ])
 
-const TRANSIENT_RETRY_DELAY_MS = 1200
+const TRANSIENT_RETRY_DELAY_MS = 1500
+const TRANSIENT_RETRY_LIMIT = 2
 
 let refreshPromise = null
 
@@ -56,16 +57,18 @@ function isTransientNetworkError(error) {
 
 async function retryTransientRequest(error) {
   const originalRequest = error.config
+  const retryCount = Number(originalRequest?.__transientRetryCount || 0)
+
   if (
     !originalRequest ||
-    originalRequest.__isTransientRetryRequest ||
+    retryCount >= TRANSIENT_RETRY_LIMIT ||
     !isIdempotentRequest(originalRequest) ||
     !isTransientNetworkError(error)
   ) {
     return null
   }
 
-  originalRequest.__isTransientRetryRequest = true
+  originalRequest.__transientRetryCount = retryCount + 1
   await delay(TRANSIENT_RETRY_DELAY_MS)
   return http(originalRequest)
 }

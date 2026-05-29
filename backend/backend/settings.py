@@ -37,6 +37,11 @@ def env_list(name: str, default: list[str] | None = None) -> list[str]:
     return [item.strip() for item in value.split(",") if item.strip()]
 
 
+def env_list_with_defaults(name: str, defaults: list[str]) -> list[str]:
+    values = [*defaults, *env_list(name)]
+    return list(dict.fromkeys(values))
+
+
 def database_from_url(database_url: str) -> dict:
     parsed = urlparse(database_url)
     query = dict(parse_qsl(parsed.query))
@@ -64,9 +69,27 @@ SECRET_KEY = os.getenv(
 # SECURITY WARNING: don't run with debug turned on in production!
 DEBUG = env_bool('DEBUG', True)
 
-ALLOWED_HOSTS = env_list('ALLOWED_HOSTS', ['localhost', '127.0.0.1'])
-CSRF_TRUSTED_ORIGINS = env_list('CSRF_TRUSTED_ORIGINS')
-CORS_ALLOWED_ORIGINS = env_list('CORS_ALLOWED_ORIGINS')
+DEFAULT_BACKEND_HOSTS = [
+    'localhost',
+    '127.0.0.1',
+    'diplom-mediahub.onrender.com',
+]
+
+DEFAULT_FRONTEND_ORIGINS = [
+    'http://localhost:5173',
+    'http://127.0.0.1:5173',
+    'https://diplom-mediahub-frontend.onrender.com',
+]
+
+ALLOWED_HOSTS = env_list_with_defaults('ALLOWED_HOSTS', DEFAULT_BACKEND_HOSTS)
+CSRF_TRUSTED_ORIGINS = env_list_with_defaults(
+    'CSRF_TRUSTED_ORIGINS',
+    DEFAULT_FRONTEND_ORIGINS,
+)
+CORS_ALLOWED_ORIGINS = env_list_with_defaults(
+    'CORS_ALLOWED_ORIGINS',
+    DEFAULT_FRONTEND_ORIGINS,
+)
 
 SECURE_PROXY_SSL_HEADER = ('HTTP_X_FORWARDED_PROTO', 'https')
 SECURE_SSL_REDIRECT = env_bool('SECURE_SSL_REDIRECT', not DEBUG)
