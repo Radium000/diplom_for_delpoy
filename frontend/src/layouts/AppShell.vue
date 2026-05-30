@@ -9,7 +9,10 @@ import { fetchMe } from '@/features/auth/api/authApi'
 import { fetchNotifications, fetchUnreadNotificationsCount } from '@/features/notifications/api/notificationsApi'
 import PageErrorBoundary from '@/components/ui/PageErrorBoundary.vue'
 
+const REVIEWER_INFO_STORAGE_KEY = 'mediahub:reviewer-info-seen'
+
 const mobileMenuOpen = ref(false)
+const reviewerInfoOpen = ref(false)
 const route = useRoute()
 const router = useRouter()
 const {isAuthenticated, currentRole, clearSession} = useSession()
@@ -102,6 +105,22 @@ const unreadBadgeText = computed(() => {
 const currentPath = computed(() => route.path)
 const isAuthRoute = computed(() => currentPath.value.startsWith('/auth/'))
 const notificationsPreviewHasItems = computed(() => notificationsPreviewItems.value.length > 0)
+
+function hasSeenReviewerInfo() {
+  return window.localStorage.getItem(REVIEWER_INFO_STORAGE_KEY) === '1'
+}
+
+function markReviewerInfoSeen() {
+  window.localStorage.setItem(REVIEWER_INFO_STORAGE_KEY, '1')
+}
+
+function openReviewerInfo() {
+  reviewerInfoOpen.value = true
+}
+
+function closeReviewerInfo() {
+  reviewerInfoOpen.value = false
+}
 
 function isNavItemActive(item) {
   if (item.to === '/catalog/manage/content') {
@@ -280,6 +299,11 @@ watch(notificationsMenuOpen, (isOpen) => {
 })
 
 onMounted(async () => {
+  if (!hasSeenReviewerInfo()) {
+    reviewerInfoOpen.value = true
+    markReviewerInfoSeen()
+  }
+
   await Promise.all([loadUnreadCount(), loadCurrentUser()])
 })
 </script>
@@ -315,6 +339,15 @@ onMounted(async () => {
       </div>
 
       <v-spacer/>
+
+      <v-btn
+          class="app-shell__info-btn"
+          prepend-icon="mdi-information-outline"
+          variant="text"
+          @click="openReviewerInfo"
+      >
+        О проекте
+      </v-btn>
 
       <v-btn
           :icon="isDark ? 'mdi-weather-sunny' : 'mdi-weather-night'"
@@ -501,6 +534,11 @@ onMounted(async () => {
               to="/auth/register"
               @click="mobileMenuOpen = false"
           />
+          <v-list-item
+              prepend-icon="mdi-information-outline"
+              title="О проекте"
+              @click="mobileMenuOpen = false; openReviewerInfo()"
+          />
         </v-list>
       </v-menu>
     </v-app-bar>
@@ -517,6 +555,81 @@ onMounted(async () => {
         </PageErrorBoundary>
       </v-container>
     </v-main>
+
+    <v-dialog v-model="reviewerInfoOpen" max-width="760" scrollable>
+      <v-card rounded="lg">
+        <v-card-title class="d-flex align-center justify-space-between ga-2">
+          <span>Информация для проверки проекта</span>
+          <v-btn icon="mdi-close" size="small" variant="text" @click="closeReviewerInfo" />
+        </v-card-title>
+
+        <v-divider />
+
+        <v-card-text class="app-shell__info-dialog">
+          <section class="app-shell__info-section">
+            <h3 class="text-subtitle-1 font-weight-bold">Демонстрационные аккаунты</h3>
+            <p class="text-body-2">
+              Для проверки можно использовать подготовленные аккаунты:
+            </p>
+            <p class="text-body-2">
+              <strong>Tom / tom</strong> — обычный тестовый аккаунт.
+            </p>
+            <p class="text-body-2">
+              <strong>admin / admin</strong> — демонстрационный аккаунт администратора.
+            </p>
+          </section>
+
+          <section class="app-shell__info-section">
+            <h3 class="text-subtitle-1 font-weight-bold">Демонстрационные данные</h3>
+            <p class="text-body-2">
+              Заполненные данные произведений используются только для демонстрации работы проекта.
+            </p>
+            <p class="text-body-2">
+              Поэтому в каталоге могут встречаться артефакты: странные или неполные описания, отсутствие описания,
+              неудачные обложки, а также неполные данные по жанрам, тегам и другим полям.
+            </p>
+          </section>
+
+          <section class="app-shell__info-section">
+            <h3 class="text-subtitle-1 font-weight-bold">Как предполагается работа с каталогом</h3>
+            <p class="text-body-2">
+              В целевом сценарии произведения не должны наполняться автоматически из такого демонстрационного набора.
+            </p>
+            <p class="text-body-2">
+              Проект предполагает ручное добавление и редактирование произведений редакторами.
+            </p>
+            <p class="text-body-2">
+              Для этого предусмотрена отдельная роль <strong>editor</strong>, которую администратор может назначить пользователю.
+            </p>
+          </section>
+
+          <section class="app-shell__info-section">
+            <h3 class="text-subtitle-1 font-weight-bold">Ограничения демо-развертывания</h3>
+            <p class="text-body-2">
+              Проект развернут на бесплатном тарифе Render.
+            </p>
+            <p class="text-body-2">
+              Из-за этого бэкенд может отвечать медленно, а после долгого простоя сервер может запускаться до нескольких минут.
+            </p>
+            <p class="text-body-2">
+              В это время может появляться сообщение о недоступности сервера, а некоторые страницы могут не открыться с первого раза.
+            </p>
+            <p class="text-body-2">
+              В таком случае нужно немного подождать и повторить попытку.
+            </p>
+          </section>
+
+          <p class="text-body-2 text-medium-emphasis mb-0">
+            Эту подсказку можно повторно открыть кнопкой «О проекте» в шапке сайта.
+          </p>
+        </v-card-text>
+
+        <v-card-actions class="px-6 pb-5">
+          <v-spacer />
+          <v-btn color="primary" variant="elevated" @click="closeReviewerInfo">Понятно</v-btn>
+        </v-card-actions>
+      </v-card>
+    </v-dialog>
 
   </v-app>
 </template>
@@ -579,6 +692,12 @@ onMounted(async () => {
   font-weight: 600;
 }
 
+.app-shell__info-btn {
+  text-transform: none;
+  letter-spacing: 0;
+  margin-right: 4px;
+}
+
 .app-shell__mobile-trigger {
   display: none;
 }
@@ -617,8 +736,27 @@ onMounted(async () => {
   padding-bottom: 0;
 }
 
+.app-shell__info-dialog {
+  display: grid;
+  gap: 20px;
+  padding-top: 20px;
+}
+
+.app-shell__info-section {
+  display: grid;
+  gap: 8px;
+}
+
+.app-shell__info-section p {
+  margin: 0;
+}
+
 @media (max-width: 1080px) {
   .app-shell__center-nav--desktop {
+    display: none;
+  }
+
+  .app-shell__info-btn {
     display: none;
   }
 
